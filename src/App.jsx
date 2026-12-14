@@ -56,6 +56,10 @@ const CATEGORY_LABEL = {
 // posts.category values used as the page key for sub-cats
 const BLOG_SUBS = new Set(['coding', 'libraries', 'infra', 'journal']);
 
+// Posts pinned to the top of every list (home + blog). Add slugs here.
+const PINNED_SLUGS = ['dma-2b-zero-token-android-control'];
+const isPinned = (slug) => PINNED_SLUGS.includes(slug);
+
 // items.category in DB is singular
 const ITEMS_DB_CATEGORY = {
   certs: 'cert',
@@ -273,7 +277,14 @@ const usePosts = (category) => {
       const { data, error } = await q;
       if (!alive) return;
       if (error) setError(error.message);
-      else setData(data || []);
+      else
+        setData(
+          [...(data || [])].sort((a, b) => {
+            // pinned first, then newest first
+            const pin = (isPinned(b.slug) ? 1 : 0) - (isPinned(a.slug) ? 1 : 0);
+            return pin !== 0 ? pin : new Date(b.created_at) - new Date(a.created_at);
+          })
+        );
     })();
     return () => { alive = false; };
   }, [category]);
@@ -336,7 +347,7 @@ const Sidebar = ({ page, navigate, dark, setDark, larger, setLarger, setZen, onC
       <a href="https://github.com/tuanhqv123/" target="_blank" rel="noreferrer" aria-label="GitHub"><GithubIcon /></a>
       <a href="https://x.com/lgrd149" target="_blank" rel="noreferrer" aria-label="X"><XBrand /></a>
       <a href="https://linkedin.com/in/tuan-tran149" target="_blank" rel="noreferrer" aria-label="LinkedIn"><LinkedinIcon /></a>
-      <a href="mailto:hello@tuantranon.me" aria-label="Email"><MailIcon /></a>
+      <a href="mailto:timtran7149@gmail.com" aria-label="Email"><MailIcon /></a>
     </div>
 
     <div className="text-[11px] tracking-[0.25em] opacity-60 mb-2 pb-2 border-b border-current/15">
@@ -404,6 +415,14 @@ const PostList = ({ items, onOpen, showCategory }) =>
           >
             <span className="group-hover:underline underline-offset-4">
               {it.title}
+              {isPinned(it.slug) && (
+                <span
+                  className="ml-2 sm:ml-3 align-middle text-[10px] uppercase tracking-[0.18em] px-1.5 py-0.5 border border-current/30 rounded-sm opacity-65"
+                  title="Pinned post"
+                >
+                  Pinned
+                </span>
+              )}
               {showCategory && (
                 <span className="ml-3 text-xs uppercase tracking-wider opacity-50">
                   {CATEGORY_LABEL[it.category] || it.category}
@@ -501,7 +520,9 @@ const HomePage = ({ navigate }) => {
         like, issues I ran into, how I solved them, bits of architecture.
       </p>
       <p className="text-sm opacity-60 mt-4">
-        <a href="mailto:hello@tuantranon.me" className="underline">hello@tuantranon.me</a>
+        <a href="mailto:timtran7149@gmail.com" className="underline">timtran7149@gmail.com</a>
+        {' · '}
+        <a href="https://x.com/lgrd149" target="_blank" rel="noreferrer" className="underline">x</a>
         {' · '}
         <a href="https://linkedin.com/in/tuan-tran149" target="_blank" rel="noreferrer" className="underline">linkedin</a>
         {' · '}
