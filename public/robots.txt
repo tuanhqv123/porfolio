@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tuan-portfolio.manja-sync.workers.dev/sitemap.xml
+Sitemap: https://portfolio.manja-sync.workers.dev/sitemap.xml

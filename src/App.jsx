@@ -180,7 +180,7 @@ const EmptyState = ({ msg }) => (
 );
 
 // ---------- SEO helpers ----------
-const SITE_URL = 'https://tuan-portfolio.manja-sync.workers.dev';
+const SITE_URL = 'https://portfolio.manja-sync.workers.dev';
 
 function setMeta(selector, attr, value) {
   const el = document.querySelector(selector);
