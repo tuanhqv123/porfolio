@@ -43,15 +43,16 @@ const MermaidBlock = ({ code }) => {
 };
 
 const components = {
-  code({ inline, className, children, ...props }) {
+  code({ className, children, ...props }) {
     const text = String(children).replace(/\n$/, '');
     const match = /language-(\w+)/.exec(className || '');
 
-    if (inline) {
-      return <code className={className} {...props}>{children}</code>;
-    }
     if (match?.[1] === 'mermaid') {
       return <MermaidBlock code={text} />;
+    }
+    // react-markdown v10 dropped the `inline` prop: inline code has no language class
+    if (!match) {
+      return <code className={className} {...props}>{children}</code>;
     }
     return (
       <SyntaxHighlighter

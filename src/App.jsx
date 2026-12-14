@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Sun, Moon, Eye, Type, Menu, X as XClose } from 'lucide-react';
-import { supabase } from './lib/supabase';
+import { api } from './lib/api';
 import Markdown from './components/Markdown';
-import { Analytics } from '@vercel/analytics/react';
 
 // ---------- Social icons (inline SVG) ----------
 const Icon = ({ d, size = 16 }) => (
@@ -56,9 +55,8 @@ const CATEGORY_LABEL = {
 // posts.category values used as the page key for sub-cats
 const BLOG_SUBS = new Set(['coding', 'libraries', 'infra', 'journal']);
 
-// Posts pinned to the top of every list (home + blog). Add slugs here.
-const PINNED_SLUGS = ['dma-2b-zero-token-android-control'];
-const isPinned = (slug) => PINNED_SLUGS.includes(slug);
+// Pinned posts come from the posts.pinned column and sort first.
+const isPinned = (post) => Boolean(post?.pinned);
 
 // items.category in DB is singular
 const ITEMS_DB_CATEGORY = {
@@ -104,14 +102,11 @@ const SubscribeForm = () => {
     e.preventDefault();
     if (!email.trim()) return;
     setStatus('loading');
-    const { error } = await supabase.from('subscribers').insert({ email: email.trim().toLowerCase() });
-    if (!error) {
+    try {
+      await api.subscribe(email.trim());
       localStorage.setItem('subscribed', '1');
       setStatus('ok');
-    } else if (error.code === '23505') {
-      localStorage.setItem('subscribed', '1');
-      setStatus('ok');
-    } else {
+    } catch {
       setStatus('error');
     }
   };
@@ -185,7 +180,7 @@ const EmptyState = ({ msg }) => (
 );
 
 // ---------- SEO helpers ----------
-const SITE_URL = 'https://portfolio.tuantranon.me';
+const SITE_URL = 'https://tuan-portfolio.manja-sync.workers.dev';
 
 function setMeta(selector, attr, value) {
   const el = document.querySelector(selector);
@@ -267,24 +262,19 @@ const usePosts = (category) => {
   useEffect(() => {
     let alive = true;
     (async () => {
-      let q = supabase
-        .from('posts')
-        .select('slug,title,excerpt,date_label,category,created_at')
-        .eq('published', true)
-        .order('created_at', { ascending: false });
-      // 'blog' (parent) → show every sub-category; otherwise filter
-      if (category && category !== 'blog') q = q.eq('category', category);
-      const { data, error } = await q;
-      if (!alive) return;
-      if (error) setError(error.message);
-      else
+      try {
+        const rows = await api.posts(category);
+        if (!alive) return;
         setData(
-          [...(data || [])].sort((a, b) => {
+          [...(rows || [])].sort((a, b) => {
             // pinned first, then newest first
-            const pin = (isPinned(b.slug) ? 1 : 0) - (isPinned(a.slug) ? 1 : 0);
+            const pin = (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0);
             return pin !== 0 ? pin : new Date(b.created_at) - new Date(a.created_at);
           })
         );
+      } catch (err) {
+        if (alive) setError(err.message);
+      }
     })();
     return () => { alive = false; };
   }, [category]);
@@ -297,10 +287,14 @@ const usePost = (slug) => {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data, error } = await supabase.from('posts').select('*').eq('slug', slug).maybeSingle();
-      if (!alive) return;
-      if (error) setError(error.message);
-      else setData(data);
+      try {
+        const row = await api.post(slug);
+        if (alive) setData(row);
+      } catch (err) {
+        if (!alive) return;
+        if (/404/.test(err.message)) setData(false);
+        else setError(err.message);
+      }
     })();
     return () => { alive = false; };
   }, [slug]);
@@ -313,14 +307,12 @@ const useItems = (dbCategory) => {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data, error } = await supabase
-        .from('items')
-        .select('id,title,description,meta,date_label,sort_order')
-        .eq('category', dbCategory)
-        .order('sort_order', { ascending: true });
-      if (!alive) return;
-      if (error) setError(error.message);
-      else setData(data || []);
+      try {
+        const rows = await api.items(dbCategory);
+        if (alive) setData(rows || []);
+      } catch (err) {
+        if (alive) setError(err.message);
+      }
     })();
     return () => { alive = false; };
   }, [dbCategory]);
@@ -415,7 +407,7 @@ const PostList = ({ items, onOpen, showCategory }) =>
           >
             <span className="group-hover:underline underline-offset-4">
               {it.title}
-              {isPinned(it.slug) && (
+              {isPinned(it) && (
                 <span
                   className="ml-2 sm:ml-3 align-middle text-[10px] uppercase tracking-[0.18em] px-1.5 py-0.5 border border-current/30 rounded-sm opacity-65"
                   title="Pinned post"
@@ -748,7 +740,6 @@ export default function App() {
           </button>
         )}
       </div>
-      <Analytics />
     </div>
   );
 }
